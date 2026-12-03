@@ -1,22 +1,42 @@
-name: Compilar plugin
-on: [push, workflow_dispatch]
+name: Compilar John xgg Slash Pickups (Windows)
+
+on:
+  push:
+  workflow_dispatch:
+
 jobs:
   build:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - name: Extrair projeto
+      - name: Baixar o repositorio
+        uses: actions/checkout@v4
+
+      - name: Localizar o projeto (pasta ou .zip)
         shell: pwsh
-        run: Expand-Archive -Path JohnXggWah.zip -DestinationPath . -Force
-      - name: Configurar
-        run: cmake -S JohnXggWah -B build -A x64
+        run: |
+          $cm = Get-ChildItem -Path . -Filter CMakeLists.txt -Recurse -Depth 2 -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $cm) {
+            $zip = Get-ChildItem -Path . -Filter *.zip -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+            if (-not $zip) { Write-Error "Nenhum CMakeLists.txt ou .zip encontrado no repositorio."; exit 1 }
+            Write-Host "Extraindo $($zip.FullName)"
+            Expand-Archive -Path $zip.FullName -DestinationPath "$env:RUNNER_TEMP\src" -Force
+            $cm = Get-ChildItem -Path "$env:RUNNER_TEMP\src" -Filter CMakeLists.txt -Recurse | Select-Object -First 1
+          }
+          Write-Host "Projeto em: $($cm.DirectoryName)"
+          "SRC_DIR=$($cm.DirectoryName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Configurar (CMake baixa o JUCE sozinho)
+        shell: pwsh
+        run: cmake -S "$env:SRC_DIR" -B build -G "Visual Studio 17 2022" -A x64
+
       - name: Compilar
-        run: cmake --build build --config Release
-      - uses: actions/upload-artifact@v4
+        shell: pwsh
+        run: cmake --build build --config Release --parallel
+
+      - name: Enviar o plugin compilado
+        uses: actions/upload-artifact@v4
         with:
-          name: John-xgg-Fixed-Wah-VST3
-          path: build/JohnXggWah_artefacts/Release/VST3
-      - uses: actions/upload-artifact@v4
-        with:
-          name: John-xgg-Fixed-Wah-Standalone
-          path: build/JohnXggWah_artefacts/Release/Standalone
+          name: John-xgg-Slash-Pickups-Windows
+          path: |
+            build/JohnxggSlashPickups_artefacts/Release/VST3
+            build/JohnxggSlashPickups_artefacts/Release/Standalone
