@@ -6,7 +6,7 @@ on:
 
 jobs:
   build:
-    runs-on: windows-latest
+    runs-on: windows-2025
     steps:
       - name: Baixar o repositorio
         uses: actions/checkout@v4
@@ -27,7 +27,14 @@ jobs:
 
       - name: Configurar (CMake baixa o JUCE sozinho)
         shell: pwsh
-        run: cmake -S "$env:SRC_DIR" -B build -G "Visual Studio 17 2022" -A x64
+        run: |
+          cmake -S "$env:SRC_DIR" -B build -G "Visual Studio 17 2022" -A x64
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "VS 2022 nao encontrado, usando o Visual Studio mais recente..."
+            Remove-Item build -Recurse -Force -ErrorAction SilentlyContinue
+            cmake -S "$env:SRC_DIR" -B build -A x64
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+          }
 
       - name: Compilar
         shell: pwsh
